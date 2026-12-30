@@ -10,7 +10,7 @@
     .wrap { position:relative; width:100vw; height:100dvh; overflow:hidden; }
     video { width:100%; height:100%; object-fit:cover; transform-origin:center center; position:relative; z-index:1; }
 
-    /* 전체 화면 배경에 쌓이는 이전 컷들(기본 OFF, 토글로 ON) */
+    /* 전체 화면 배경에 쌓이는 이전 컷들(기본 OFF, 토글/슬라이더로 ON) */
     .bg-ghost-stack {
       position:absolute; inset:0; z-index:2; pointer-events:none;
       opacity:0; transition:opacity .15s ease;
@@ -18,7 +18,7 @@
     .bg-ghost-stack.active { opacity:var(--bg-ghost-alpha, .18); }
     .bg-ghost-stack img {
       position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
-      mix-blend-mode:screen;
+      mix-blend-mode:normal;
     }
 
     /* 가이드 오버레이(원 / 삼각 / 십자) */
@@ -46,6 +46,7 @@
       background:rgba(0,0,0,.68); padding:6px 10px; border-radius:14px; font-size:12px;
       display:flex; flex-wrap:wrap; align-items:center; gap:6px;
     }
+    .panel label { display:inline-flex; align-items:center; gap:4px; }
     .bottom {
       position:absolute; bottom:20px; left:0; right:0; z-index:6;
       display:flex; flex-direction:column; align-items:center; gap:10px;
@@ -96,6 +97,7 @@
         <button id="bgGhostBtn" type="button">배경 고스트: OFF</button>
       </div>
       <div class="panel">
+        <label>고스트 <input id="ghostAlphaInput" type="range" min="5" max="60" value="18" /><span id="ghostAlphaVal">18%</span></label>
         <label>크기 <input id="sizeInput" type="range" min="120" max="340" value="240" /></label>
         <label>회전 <input id="rotInput" type="range" min="-45" max="45" value="0" /></label>
         <label>줌 <input id="zoomInput" type="range" min="1" max="3" step="0.1" value="1" /></label>
@@ -155,6 +157,8 @@
     const strip = document.getElementById('strip');
     const countEl = document.getElementById('count');
     const canvas = document.getElementById('canvas');
+    const ghostAlphaInput = document.getElementById('ghostAlphaInput');
+    const ghostAlphaVal = document.getElementById('ghostAlphaVal');
     const sizeInput = document.getElementById('sizeInput');
     const rotInput = document.getElementById('rotInput');
     const zoomInput = document.getElementById('zoomInput');
@@ -193,9 +197,14 @@
       lockBtn.textContent = `고정: ${isLocked ? 'ON' : 'OFF'}`;
     }
 
+    function applyGhostAlpha() {
+      const pct = Number(ghostAlphaInput.value);
+      ghostAlphaVal.textContent = `${pct}%`;
+      bgGhostStack.style.setProperty('--bg-ghost-alpha', String(pct / 100));
+    }
+
     function rebuildBgGhostStack() {
       bgGhostStack.innerHTML = '';
-      // 최근 최대 4컷만 겹쳐 모바일 렌더 부하를 억제
       shots.slice(-4).forEach((src, i, arr) => {
         const img = document.createElement('img');
         img.src = src;
@@ -204,6 +213,16 @@
       });
       bgGhostStack.classList.toggle('active', bgGhostOn && shots.length > 0);
     }
+
+    ghostAlphaInput.addEventListener('input', () => {
+      applyGhostAlpha();
+      if (!bgGhostOn && shots.length > 0) {
+        bgGhostOn = true;
+        bgGhostBtn.classList.add('on');
+        bgGhostBtn.textContent = '배경 고스트: ON';
+        rebuildBgGhostStack();
+      }
+    });
 
     document.querySelectorAll('.shape-btn').forEach(btn => {
       btn.onclick = () => {
@@ -364,6 +383,7 @@
       };
     });
 
+    applyGhostAlpha();
     syncGuides();
     initCamera();
   </script>
