@@ -5,96 +5,253 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
   <title>onemoa — 원모어</title>
   <style>
+    * { box-sizing: border-box; touch-action: none; }
     body { margin:0; background:#111; color:#fff; font-family:system-ui,-apple-system,sans-serif; }
-    .wrap { position:relative; width:100vw; height:100dvh; overflow:hidden; display:flex; flex-direction:column; }
-    video { width:100%; height:100%; object-fit:cover; }
-    .overlay { position:absolute; inset:0; pointer-events:none; display:grid; place-items:center; }
+    .wrap { position:relative; width:100vw; height:100dvh; overflow:hidden; }
+    video { width:100%; height:100%; object-fit:cover; transform-origin:center center; }
+    .overlay { position:absolute; inset:0; pointer-events:none; }
     .ring {
-      width:var(--r,220px); height:var(--r,220px); border-radius:999px;
-      border:2.5px solid #fff; box-shadow:0 0 0 9999px rgba(0,0,0,.45);
-      position:relative; overflow:hidden;
+      position:absolute; left:50%; top:50%;
+      width:var(--r,220px); height:var(--r,220px);
+      transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px)));
+      border-radius:999px;
+      border:2.5px solid #fff;
+      box-shadow:0 0 0 9999px rgba(0,0,0,.45);
+      overflow:hidden;
+      pointer-events:auto;
     }
-    .ghost { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.35; }
-    .top { position:absolute; top:14px; left:14px; right:14px; display:flex; justify-content:space-between; align-items:center; z-index:2; }
-    .pill { background:rgba(0,0,0,.55); padding:6px 12px; border-radius:999px; font-size:13px; }
-    .bottom { position:absolute; bottom:24px; left:0; right:0; display:flex; flex-direction:column; align-items:center; gap:12px; z-index:2; }
-    .controls { display:flex; gap:12px; align-items:center; }
-    button { border:0; border-radius:999px; padding:10px 16px; font-weight:600; cursor:pointer; }
-    .shutter { width:68px; height:68px; background:#fff; color:#111; }
-    .strip { display:flex; gap:6px; overflow-x:auto; max-width:92vw; padding:4px; }
-    .strip img { width:52px; height:52px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.4); }
+    .ring.locked { border-color:#7dd3fc; }
+    .ghost { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.35; pointer-events:none; }
+    .top {
+      position:absolute; top:12px; left:12px; right:12px; z-index:3;
+      display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;
+    }
+    .panel {
+      background:rgba(0,0,0,.6); backdrop-filter:blur(6px);
+      padding:6px 10px; border-radius:14px; font-size:12px;
+      display:flex; align-items:center; gap:8px;
+    }
+    .bottom {
+      position:absolute; bottom:20px; left:0; right:0; z-index:3;
+      display:flex; flex-direction:column; align-items:center; gap:10px;
+    }
+    .controls { display:flex; gap:10px; align-items:center; }
+    button { border:0; border-radius:999px; padding:10px 14px; font-weight:600; font-size:13px; cursor:pointer; }
+    .shutter { width:66px; height:66px; background:#fff; color:#111; }
+    .rec { background:#ef4444; color:#fff; }
+    .rec.active { outline:3px solid #fecaca; }
+    .strip { display:flex; gap:6px; overflow-x:auto; max-width:92vw; padding:2px; }
+    .strip img { width:48px; height:48px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.45); }
+    a.dl { color:#93c5fd; font-size:12px; text-decoration:underline; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
-      <div class="pill">onemoa · <span id="count">0</span>컷</div>
-      <input id="radius" type="range" min="120" max="320" value="220" />
+      <div class="panel">
+        <strong>onemoa</strong>
+        <span id="count">0컷</span>
+        <button id="lockBtn" type="button">원 고정: OFF</button>
+        <button id="resetRingBtn" type="button">원 초기화</button>
+      </div>
+      <div class="panel">
+        <label>원크기 <input id="radiusInput" type="range" min="110" max="320" value="220" /></label>
+        <label>줌 <input id="zoomInput" type="range" min="1" max="3" step="0.1" value="1" /></label>
+      </div>
     </div>
+
     <video id="video" autoplay playsinline muted></video>
     <div class="overlay">
       <div class="ring" id="ring">
         <img id="ghost" class="ghost" alt="" />
       </div>
     </div>
+
     <div class="bottom">
       <div class="strip" id="strip"></div>
       <div class="controls">
-        <button id="clear" style="background:#333;color:#fff;">초기화</button>
-        <button id="snap" class="shutter">찍기</button>
-        <button id="play" style="background:#fff;color:#111;">미리보기</button>
+        <button id="clearBtn" type="button" style="background:#333;color:#fff;">초기화</button>
+        <button id="snapBtn" type="button" class="shutter">사진</button>
+        <button id="recBtn" type="button" class="rec">녹화 시작</button>
+        <button id="playBtn" type="button" style="background:#fff;color:#111;">미리보기</button>
       </div>
+      <a id="downloadLink" class="dl" hidden>녹화 영상 다운로드</a>
     </div>
   </div>
   <canvas id="canvas" hidden></canvas>
+
   <script>
     const video = document.getElementById('video');
     const ring = document.getElementById('ring');
-    const radiusInput = document.getElementById('radius');
     const ghost = document.getElementById('ghost');
     const strip = document.getElementById('strip');
     const countEl = document.getElementById('count');
     const canvas = document.getElementById('canvas');
+    const lockBtn = document.getElementById('lockBtn');
+    const resetRingBtn = document.getElementById('resetRingBtn');
+    const radiusInput = document.getElementById('radiusInput');
+    const zoomInput = document.getElementById('zoomInput');
+    const recBtn = document.getElementById('recBtn');
+    const downloadLink = document.getElementById('downloadLink');
+
     const shots = [];
+    let videoTrack = null;
+    let supportsHardwareZoom = false;
+    let isLocked = false;
+    let dx = 0, dy = 0;
+    let dragging = false, startX = 0, startY = 0;
+
+    let recorder = null;
+    let chunks = [];
+
+    function applyRingStyle() {
+      ring.style.setProperty('--dx', `${dx}px`);
+      ring.style.setProperty('--dy', `${dy}px`);
+      ring.classList.toggle('locked', isLocked);
+      lockBtn.textContent = `원 고정: ${isLocked ? 'ON' : 'OFF'}`;
+    }
 
     radiusInput.addEventListener('input', () => {
-      ring.style.setProperty('--r', radiusInput.value + 'px');
+      ring.style.setProperty('--r', `${radiusInput.value}px`);
     });
 
-    navigator.mediaDevices?.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-      .then(stream => { video.srcObject = stream; })
-      .catch(() => { alert('카메라 권한이 필요해요 (HTTPS 환경 권장)'); });
+    lockBtn.onclick = () => {
+      isLocked = !isLocked;
+      applyRingStyle();
+    };
 
-    document.getElementById('snap').onclick = () => {
+    resetRingBtn.onclick = () => {
+      dx = 0; dy = 0;
+      radiusInput.value = 220;
+      ring.style.setProperty('--r', '220px');
+      applyRingStyle();
+    };
+
+    ring.addEventListener('pointerdown', (e) => {
+      if (isLocked) return;
+      dragging = true;
+      startX = e.clientX - dx;
+      startY = e.clientY - dy;
+      ring.setPointerCapture(e.pointerId);
+    });
+
+    ring.addEventListener('pointermove', (e) => {
+      if (!dragging || isLocked) return;
+      dx = Math.max(-140, Math.min(140, e.clientX - startX));
+      dy = Math.max(-220, Math.min(220, e.clientY - startY));
+      applyRingStyle();
+    });
+
+    ring.addEventListener('pointerup', () => { dragging = false; });
+
+    async function setZoom(val) {
+      const z = Number(val);
+      if (supportsHardwareZoom && videoTrack) {
+        try {
+          await videoTrack.applyConstraints({ advanced: [{ zoom: z }] });
+          video.style.transform = '';
+          return;
+        } catch (_) {}
+      }
+      video.style.transform = `scale(${z})`;
+    }
+
+    zoomInput.addEventListener('input', () => setZoom(zoomInput.value));
+
+    async function initCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1080 }, height: { ideal: 1920 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        videoTrack = stream.getVideoTracks()[0];
+        const caps = videoTrack.getCapabilities?.() || {};
+        if (caps.zoom) {
+          supportsHardwareZoom = true;
+          zoomInput.min = caps.zoom.min ?? 1;
+          zoomInput.max = Math.min(caps.zoom.max ?? 4, 4);
+          zoomInput.step = caps.zoom.step ?? 0.1;
+          zoomInput.value = videoTrack.getSettings?.().zoom ?? 1;
+        }
+      } catch (_) {
+        alert('카메라 권한이 필요해요. HTTPS 환경 및 브라우저 권한을 확인해 주세요.');
+      }
+    }
+
+    document.getElementById('snapBtn').onclick = () => {
       const w = video.videoWidth || 1080, h = video.videoHeight || 1920;
       canvas.width = w; canvas.height = h;
       const ctx = canvas.getContext('2d');
-      ctx.drawImage(video, 0, 0, w, h);
+      const z = supportsHardwareZoom ? 1 : Number(zoomInput.value);
+      ctx.save();
+      ctx.translate(w / 2, h / 2);
+      ctx.scale(z, z);
+      ctx.drawImage(video, -w / 2, -h / 2, w, h);
+      ctx.restore();
+
       const url = canvas.toDataURL('image/jpeg', 0.85);
       shots.push(url);
       ghost.src = url;
-      countEl.textContent = shots.length;
+      countEl.textContent = `${shots.length}컷`;
       const img = document.createElement('img');
       img.src = url;
       strip.appendChild(img);
     };
 
-    document.getElementById('clear').onclick = () => {
-      shots.length = 0; strip.innerHTML = ''; ghost.removeAttribute('src'); countEl.textContent = '0';
+    function pickMimeType() {
+      const candidates = ['video/mp4;codecs=avc1', 'video/webm;codecs=vp9', 'video/webm'];
+      return candidates.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+    }
+
+    recBtn.onclick = () => {
+      const stream = video.srcObject;
+      if (!stream || !window.MediaRecorder) {
+        return alert('이 브라우저에서는 동영상 녹화를 지원하지 않아요.');
+      }
+      if (!recorder || recorder.state === 'inactive') {
+        chunks = [];
+        const mimeType = pickMimeType();
+        recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        recorder.onstop = () => {
+          const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+          const url = URL.createObjectURL(blob);
+          downloadLink.href = url;
+          downloadLink.download = blob.type.includes('mp4') ? 'onemoa.mp4' : 'onemoa.webm';
+          downloadLink.hidden = false;
+          downloadLink.textContent = `녹화 완료 (${downloadLink.download} 저장)`;
+        };
+        recorder.start();
+        recBtn.textContent = '녹화 중지';
+        recBtn.classList.add('active');
+      } else {
+        recorder.stop();
+        recBtn.textContent = '녹화 시작';
+        recBtn.classList.remove('active');
+      }
     };
 
-    document.getElementById('play').onclick = async () => {
+    document.getElementById('clearBtn').onclick = () => {
+      shots.length = 0; strip.innerHTML = ''; ghost.removeAttribute('src'); countEl.textContent = '0컷';
+      downloadLink.hidden = true;
+    };
+
+    document.getElementById('playBtn').onclick = async () => {
       if (shots.length < 2) return alert('2장 이상 찍어보세요!');
       for (let round = 0; round < 3; round++) {
         for (const src of shots) {
           ghost.style.opacity = '1';
           ghost.src = src;
-          await new Promise(r => setTimeout(r, 260));
+          await new Promise((r) => setTimeout(r, 260));
         }
       }
       ghost.style.opacity = '.35';
       ghost.src = shots[shots.length - 1];
     };
+
+    applyRingStyle();
+    initCamera();
   </script>
 </body>
 </html>
