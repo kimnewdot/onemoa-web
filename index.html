@@ -8,73 +8,79 @@
     * { box-sizing: border-box; touch-action: none; }
     body { margin:0; background:#111; color:#fff; font-family:system-ui,-apple-system,sans-serif; }
     .wrap { position:relative; width:100vw; height:100dvh; overflow:hidden; }
-    video { width:100%; height:100%; object-fit:cover; transform-origin:center center; }
-    .overlay { position:absolute; inset:0; pointer-events:none; }
-    .ring {
+    video { width:100%; height:100%; object-fit:cover; transform-origin:center center; position:relative; z-index:1; }
+
+    /* 전체 화면 배경에 쌓이는 이전 컷들(기본 OFF, 토글로 ON) */
+    .bg-ghost-stack {
+      position:absolute; inset:0; z-index:2; pointer-events:none;
+      opacity:0; transition:opacity .15s ease;
+    }
+    .bg-ghost-stack.active { opacity:var(--bg-ghost-alpha, .18); }
+    .bg-ghost-stack img {
+      position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+      mix-blend-mode:screen;
+    }
+
+    /* 가이드 오버레이(원 / 삼각 / 십자) */
+    .guide-layer {
+      position:absolute; inset:0; z-index:3; pointer-events:none;
+    }
+    .guide-box {
       position:absolute; left:50%; top:50%;
-      width:var(--r,220px); height:var(--r,220px);
-      transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px)));
-      border-radius:999px;
-      border:2.5px solid #fff;
-      box-shadow:0 0 0 1200px rgba(0,0,0,.45);
-      overflow:hidden;
+      width:var(--g-size, 240px); height:var(--g-size, 240px);
+      transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) rotate(var(--rot,0deg));
       pointer-events:auto;
     }
-    .ring.locked { border-color:#7dd3fc; }
-    .ghost { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:.35; pointer-events:none; }
+    .guide-box svg { width:100%; height:100%; overflow:visible; }
+    .guide-stroke {
+      fill:none; stroke:#fff; stroke-width:2.5;
+      filter:drop-shadow(0 0 8px rgba(0,0,0,.65));
+    }
+    .guide-box.locked .guide-stroke { stroke:#7dd3fc; }
+
     .top {
-      position:absolute; top:12px; left:12px; right:12px; z-index:3;
-      display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center;
+      position:absolute; top:12px; left:12px; right:12px; z-index:6;
+      display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center;
     }
     .panel {
-      background:rgba(0,0,0,.65);
-      padding:6px 10px; border-radius:14px; font-size:12px;
-      display:flex; align-items:center; gap:8px;
+      background:rgba(0,0,0,.68); padding:6px 10px; border-radius:14px; font-size:12px;
+      display:flex; flex-wrap:wrap; align-items:center; gap:6px;
     }
     .bottom {
-      position:absolute; bottom:20px; left:0; right:0; z-index:3;
+      position:absolute; bottom:20px; left:0; right:0; z-index:6;
       display:flex; flex-direction:column; align-items:center; gap:10px;
     }
-    .controls { display:flex; gap:10px; align-items:center; }
-    button { border:0; border-radius:999px; padding:10px 14px; font-weight:600; font-size:13px; cursor:pointer; }
-    .shutter { width:66px; height:66px; background:#fff; color:#111; }
+    .controls { display:flex; gap:8px; align-items:center; flex-wrap:wrap; justify-content:center; }
+    button { border:0; border-radius:999px; padding:8px 12px; font-weight:600; font-size:12px; cursor:pointer; }
+    button.on { background:#fde047; color:#111; }
+    .shutter { width:62px; height:62px; background:#fff; color:#111; }
     .rec { background:#ef4444; color:#fff; }
     .rec.active { outline:3px solid #fecaca; }
     .strip { display:flex; gap:6px; overflow-x:auto; max-width:92vw; padding:2px; }
-    .strip img { width:48px; height:48px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.45); }
+    .strip img { width:46px; height:46px; object-fit:cover; border-radius:10px; border:1px solid rgba(255,255,255,.45); }
     a.dl { color:#93c5fd; font-size:12px; text-decoration:underline; }
 
-    /* 전체 화면 미리보기 모달 */
+    /* 전체 화면 미리보기 */
     .preview-modal {
       position:fixed; inset:0; z-index:20; background:#000;
       display:none; align-items:center; justify-content:center;
     }
     .preview-modal.open { display:flex; }
-    .preview-modal img {
-      width:100%; height:100%; object-fit:cover;
-    }
-    .preview-ring {
+    .preview-modal img { width:100%; height:100%; object-fit:cover; }
+    .preview-guide {
       position:absolute; left:50%; top:50%;
-      width:var(--r,220px); height:var(--r,220px);
-      transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px)));
-      border-radius:999px;
-      border:3px solid #fde047;
-      box-shadow:0 0 0 1200px rgba(0,0,0,.22), 0 0 24px rgba(253,224,71,.7);
+      width:var(--g-size, 240px); height:var(--g-size, 240px);
+      transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) rotate(var(--rot,0deg));
       pointer-events:none;
     }
-    .preview-hud {
-      position:absolute; top:16px; left:16px; right:16px;
-      display:flex; justify-content:space-between; align-items:center; z-index:22;
+    .preview-guide svg { width:100%; height:100%; overflow:visible; }
+    .preview-guide .guide-stroke { stroke:#fde047; stroke-width:3; }
+    .preview-hud, .preview-bottom {
+      position:absolute; left:16px; right:16px; display:flex; justify-content:center; gap:8px; z-index:22;
     }
-    .preview-badge {
-      background:rgba(0,0,0,.65); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600;
-    }
-    .preview-bottom {
-      position:absolute; bottom:28px; left:0; right:0;
-      display:flex; justify-content:center; gap:10px; z-index:22;
-    }
-    .speed-btn { background:rgba(255,255,255,.2); color:#fff; }
-    .speed-btn.active { background:#fde047; color:#111; }
+    .preview-hud { top:16px; justify-content:space-between; align-items:center; }
+    .preview-bottom { bottom:28px; flex-wrap:wrap; }
+    .preview-badge { background:rgba(0,0,0,.65); padding:6px 12px; border-radius:999px; font-size:13px; font-weight:600; }
   </style>
 </head>
 <body>
@@ -83,19 +89,25 @@
       <div class="panel">
         <strong>onemoa</strong>
         <span id="count">0컷</span>
-        <button id="lockBtn" type="button">원 고정: OFF</button>
-        <button id="resetRingBtn" type="button">원 초기화</button>
+        <button type="button" class="shape-btn on" data-shape="circle">원</button>
+        <button type="button" class="shape-btn" data-shape="triangle">삼각</button>
+        <button type="button" class="shape-btn" data-shape="cross">십자</button>
+        <button id="lockBtn" type="button">고정: OFF</button>
+        <button id="bgGhostBtn" type="button">배경 고스트: OFF</button>
       </div>
       <div class="panel">
-        <label>원크기 <input id="radiusInput" type="range" min="110" max="320" value="220" /></label>
+        <label>크기 <input id="sizeInput" type="range" min="120" max="340" value="240" /></label>
+        <label>회전 <input id="rotInput" type="range" min="-45" max="45" value="0" /></label>
         <label>줌 <input id="zoomInput" type="range" min="1" max="3" step="0.1" value="1" /></label>
       </div>
     </div>
 
     <video id="video" autoplay playsinline muted></video>
-    <div class="overlay">
-      <div class="ring" id="ring">
-        <img id="ghost" class="ghost" alt="" />
+    <div class="bg-ghost-stack" id="bgGhostStack"></div>
+
+    <div class="guide-layer">
+      <div class="guide-box" id="guideBox">
+        <svg viewBox="0 0 100 100" id="guideSvg"></svg>
       </div>
     </div>
 
@@ -104,26 +116,27 @@
       <div class="controls">
         <button id="clearBtn" type="button" style="background:#333;color:#fff;">초기화</button>
         <button id="snapBtn" type="button" class="shutter">사진</button>
-        <button id="recBtn" type="button" class="rec">녹화 시작</button>
+        <button id="recBtn" type="button" class="rec">녹화</button>
         <button id="playBtn" type="button" style="background:#fff;color:#111;">미리보기</button>
       </div>
       <a id="downloadLink" class="dl" hidden>녹화 영상 다운로드</a>
     </div>
   </div>
 
-  <!-- 전체 화면 미리보기 -->
   <div class="preview-modal" id="previewModal">
     <img id="previewImg" alt="" />
-    <div class="preview-ring" id="previewRing"></div>
+    <div class="preview-guide" id="previewGuide">
+      <svg viewBox="0 0 100 100" id="previewSvg"></svg>
+    </div>
     <div class="preview-hud">
       <div class="preview-badge" id="previewCounter">1 / 1컷</div>
       <button id="closePreviewBtn" type="button" style="background:#fff;color:#111;">닫기</button>
     </div>
     <div class="preview-bottom">
       <button type="button" class="speed-btn" data-ms="120">빠르게</button>
-      <button type="button" class="speed-btn active" data-ms="240">보통</button>
+      <button type="button" class="speed-btn on" data-ms="240">보통</button>
       <button type="button" class="speed-btn" data-ms="450">느리게</button>
-      <button id="toggleRingBtn" type="button" style="background:rgba(0,0,0,.65);color:#fff;">원 가이드: ON</button>
+      <button id="togglePreviewGuideBtn" type="button" style="background:rgba(0,0,0,.65);color:#fff;">가이드: ON</button>
     </div>
   </div>
 
@@ -131,98 +144,108 @@
 
   <script>
     const video = document.getElementById('video');
-    const ring = document.getElementById('ring');
-    const ghost = document.getElementById('ghost');
+    const bgGhostStack = document.getElementById('bgGhostStack');
+    const guideBox = document.getElementById('guideBox');
+    const guideSvg = document.getElementById('guideSvg');
+    const previewModal = document.getElementById('previewModal');
+    const previewImg = document.getElementById('previewImg');
+    const previewGuide = document.getElementById('previewGuide');
+    const previewSvg = document.getElementById('previewSvg');
+    const previewCounter = document.getElementById('previewCounter');
     const strip = document.getElementById('strip');
     const countEl = document.getElementById('count');
     const canvas = document.getElementById('canvas');
-    const lockBtn = document.getElementById('lockBtn');
-    const resetRingBtn = document.getElementById('resetRingBtn');
-    const radiusInput = document.getElementById('radiusInput');
+    const sizeInput = document.getElementById('sizeInput');
+    const rotInput = document.getElementById('rotInput');
     const zoomInput = document.getElementById('zoomInput');
+    const lockBtn = document.getElementById('lockBtn');
+    const bgGhostBtn = document.getElementById('bgGhostBtn');
     const recBtn = document.getElementById('recBtn');
     const downloadLink = document.getElementById('downloadLink');
 
-    const previewModal = document.getElementById('previewModal');
-    const previewImg = document.getElementById('previewImg');
-    const previewRing = document.getElementById('previewRing');
-    const previewCounter = document.getElementById('previewCounter');
-    const closePreviewBtn = document.getElementById('closePreviewBtn');
-    const toggleRingBtn = document.getElementById('toggleRingBtn');
-    const speedBtns = document.querySelectorAll('.speed-btn');
-
     const shots = [];
-    let videoTrack = null;
-    let supportsHardwareZoom = false;
+    let shape = 'circle';
     let isLocked = false;
+    let bgGhostOn = false;
     let dx = 0, dy = 0;
     let dragging = false, startX = 0, startY = 0;
+    let videoTrack = null, supportsHardwareZoom = false;
+    let recorder = null, chunks = [];
+    let previewTimer = null, previewIdx = 0, previewMs = 240, showPreviewGuide = true;
 
-    let recorder = null;
-    let chunks = [];
+    function shapeMarkup(type) {
+      if (type === 'triangle') return '<polygon class="guide-stroke" points="50,10 90,84 10,84" />';
+      if (type === 'cross') return '<line class="guide-stroke" x1="50" y1="8" x2="50" y2="92" /><line class="guide-stroke" x1="8" y1="50" x2="92" y2="50" /><circle class="guide-stroke" cx="50" cy="50" r="8" />';
+      return '<circle class="guide-stroke" cx="50" cy="50" r="44" />';
+    }
 
-    let previewTimer = null;
-    let previewIdx = 0;
-    let previewMs = 240;
-    let showPreviewRing = true;
-
-    function syncRingVars() {
-      const r = `${radiusInput.value}px`;
-      [ring, previewRing].forEach(el => {
-        el.style.setProperty('--r', r);
+    function syncGuides() {
+      const markup = shapeMarkup(shape);
+      guideSvg.innerHTML = markup;
+      previewSvg.innerHTML = markup;
+      [guideBox, previewGuide].forEach(el => {
+        el.style.setProperty('--g-size', `${sizeInput.value}px`);
+        el.style.setProperty('--rot', `${rotInput.value}deg`);
         el.style.setProperty('--dx', `${dx}px`);
         el.style.setProperty('--dy', `${dy}px`);
       });
+      guideBox.classList.toggle('locked', isLocked);
+      lockBtn.textContent = `고정: ${isLocked ? 'ON' : 'OFF'}`;
     }
 
-    function applyRingStyle() {
-      syncRingVars();
-      ring.classList.toggle('locked', isLocked);
-      lockBtn.textContent = `원 고정: ${isLocked ? 'ON' : 'OFF'}`;
+    function rebuildBgGhostStack() {
+      bgGhostStack.innerHTML = '';
+      // 최근 최대 4컷만 겹쳐 모바일 렌더 부하를 억제
+      shots.slice(-4).forEach((src, i, arr) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.style.opacity = String(0.35 + (i / arr.length) * 0.65);
+        bgGhostStack.appendChild(img);
+      });
+      bgGhostStack.classList.toggle('active', bgGhostOn && shots.length > 0);
     }
 
-    radiusInput.addEventListener('input', syncRingVars);
+    document.querySelectorAll('.shape-btn').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.shape-btn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
+        shape = btn.dataset.shape;
+        syncGuides();
+      };
+    });
 
-    lockBtn.onclick = () => {
-      isLocked = !isLocked;
-      applyRingStyle();
+    lockBtn.onclick = () => { isLocked = !isLocked; syncGuides(); };
+    bgGhostBtn.onclick = () => {
+      bgGhostOn = !bgGhostOn;
+      bgGhostBtn.classList.toggle('on', bgGhostOn);
+      bgGhostBtn.textContent = `배경 고스트: ${bgGhostOn ? 'ON' : 'OFF'}`;
+      rebuildBgGhostStack();
     };
 
-    resetRingBtn.onclick = () => {
-      dx = 0; dy = 0;
-      radiusInput.value = 220;
-      applyRingStyle();
-    };
+    [sizeInput, rotInput].forEach(el => el.addEventListener('input', syncGuides));
 
-    ring.addEventListener('pointerdown', (e) => {
+    guideBox.addEventListener('pointerdown', (e) => {
       if (isLocked) return;
       dragging = true;
       startX = e.clientX - dx;
       startY = e.clientY - dy;
-      ring.setPointerCapture(e.pointerId);
+      guideBox.setPointerCapture(e.pointerId);
     });
-
-    ring.addEventListener('pointermove', (e) => {
+    guideBox.addEventListener('pointermove', (e) => {
       if (!dragging || isLocked) return;
       dx = Math.max(-140, Math.min(140, e.clientX - startX));
       dy = Math.max(-220, Math.min(220, e.clientY - startY));
-      applyRingStyle();
+      syncGuides();
     });
-
-    ring.addEventListener('pointerup', () => { dragging = false; });
+    guideBox.addEventListener('pointerup', () => { dragging = false; });
 
     async function setZoom(val) {
       const z = Number(val);
       if (supportsHardwareZoom && videoTrack) {
-        try {
-          await videoTrack.applyConstraints({ advanced: [{ zoom: z }] });
-          video.style.transform = '';
-          return;
-        } catch (_) {}
+        try { await videoTrack.applyConstraints({ advanced: [{ zoom: z }] }); video.style.transform = ''; return; } catch (_) {}
       }
       video.style.transform = `scale(${z})`;
     }
-
     zoomInput.addEventListener('input', () => setZoom(zoomInput.value));
 
     async function initCamera() {
@@ -259,11 +282,11 @@
 
       const url = canvas.toDataURL('image/jpeg', 0.8);
       shots.push(url);
-      ghost.src = url;
       countEl.textContent = `${shots.length}컷`;
       const img = document.createElement('img');
       img.src = url;
       strip.appendChild(img);
+      rebuildBgGhostStack();
     };
 
     function pickMimeType() {
@@ -273,9 +296,7 @@
 
     recBtn.onclick = () => {
       const stream = video.srcObject;
-      if (!stream || !window.MediaRecorder) {
-        return alert('이 브라우저에서는 동영상 녹화를 지원하지 않아요.');
-      }
+      if (!stream || !window.MediaRecorder) return alert('이 브라우저에서는 동영상 녹화를 지원하지 않아요.');
       if (!recorder || recorder.state === 'inactive') {
         chunks = [];
         const mimeType = pickMimeType();
@@ -283,25 +304,25 @@
         recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
         recorder.onstop = () => {
           const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
-          const url = URL.createObjectURL(blob);
-          downloadLink.href = url;
+          downloadLink.href = URL.createObjectURL(blob);
           downloadLink.download = blob.type.includes('mp4') ? 'onemoa.mp4' : 'onemoa.webm';
           downloadLink.hidden = false;
           downloadLink.textContent = `녹화 완료 (${downloadLink.download} 저장)`;
         };
         recorder.start();
-        recBtn.textContent = '녹화 중지';
+        recBtn.textContent = '중지';
         recBtn.classList.add('active');
       } else {
         recorder.stop();
-        recBtn.textContent = '녹화 시작';
+        recBtn.textContent = '녹화';
         recBtn.classList.remove('active');
       }
     };
 
     document.getElementById('clearBtn').onclick = () => {
-      shots.length = 0; strip.innerHTML = ''; ghost.removeAttribute('src'); countEl.textContent = '0컷';
+      shots.length = 0; strip.innerHTML = ''; countEl.textContent = '0컷';
       downloadLink.hidden = true;
+      rebuildBgGhostStack();
     };
 
     function startPreviewLoop() {
@@ -317,33 +338,33 @@
 
     document.getElementById('playBtn').onclick = () => {
       if (shots.length < 2) return alert('2장 이상 찍어보세요!');
-      syncRingVars();
+      syncGuides();
       previewIdx = 0;
       previewModal.classList.add('open');
       startPreviewLoop();
     };
 
-    closePreviewBtn.onclick = () => {
+    document.getElementById('closePreviewBtn').onclick = () => {
       clearInterval(previewTimer);
       previewModal.classList.remove('open');
     };
 
-    toggleRingBtn.onclick = () => {
-      showPreviewRing = !showPreviewRing;
-      previewRing.style.display = showPreviewRing ? 'block' : 'none';
-      toggleRingBtn.textContent = `원 가이드: ${showPreviewRing ? 'ON' : 'OFF'}`;
+    document.getElementById('togglePreviewGuideBtn').onclick = (e) => {
+      showPreviewGuide = !showPreviewGuide;
+      previewGuide.style.display = showPreviewGuide ? 'block' : 'none';
+      e.target.textContent = `가이드: ${showPreviewGuide ? 'ON' : 'OFF'}`;
     };
 
-    speedBtns.forEach(btn => {
+    document.querySelectorAll('.speed-btn').forEach(btn => {
       btn.onclick = () => {
-        speedBtns.forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
+        document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('on'));
+        btn.classList.add('on');
         previewMs = Number(btn.dataset.ms);
         if (previewModal.classList.contains('open')) startPreviewLoop();
       };
     });
 
-    applyRingStyle();
+    syncGuides();
     initCamera();
   </script>
 </body>
